@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krestik-nolik</title>
+<style>
+  :root {
+    --fon: #12303a;
+    --katak: #1c4652;
+    --katak-hover: #245a69;
+    --x: #4cc9f0;
+    --o: #ffc857;
+    --yutuq: #3ddc97;
+    --matn: #e8f4f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: var(--fon); color: var(--matn);
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-size: 2rem; }
+  #holat { font-size: 1.2rem; min-height: 1.6em; }
+  #taxta {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    width: min(90vw, 360px);
+  }
+  .katak {
+    aspect-ratio: 1; border: 0; border-radius: 14px;
+    background: var(--katak); color: var(--matn);
+    font-size: clamp(2.5rem, 14vw, 4.5rem); font-weight: 700; cursor: pointer;
+    transition: background .15s, transform .15s;
+  }
+  .katak:hover:not(:disabled) { background: var(--katak-hover); transform: scale(1.04); }
+  .katak:focus-visible { outline: 3px solid var(--matn); outline-offset: 2px; }
+  .katak.X { color: var(--x); }
+  .katak.O { color: var(--o); }
+  .katak.yutuq { background: var(--yutuq); color: var(--fon); }
+  .katak:disabled { cursor: default; }
+  #hisob { display: flex; gap: 22px; font-size: 1.1rem; }
+  #hisob .x { color: var(--x); } #hisob .o { color: var(--o); }
+  #qayta {
+    padding: 10px 22px; border: 0; border-radius: 10px; cursor: pointer;
+    background: var(--matn); color: var(--fon); font-size: 1rem; font-weight: 700;
+  }
+  select { padding: 6px 10px; border-radius: 8px; border: 0; font-size: 1rem; }
+  #qayta:focus-visible { outline: 3px solid var(--x); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <h1>Krestik-nolik</h1>
+  <div id="hisob">
+    <span class="x">X: <b id="hx">0</b></span>
+    <span>Durang: <b id="hd">0</b></span>
+    <span class="o">O: <b id="ho">0</b></span>
+  </div>
+  <label for="rejim">Rejim:
+    <select id="rejim">
+      <option value="bot">Kompyuterga qarshi</option>
+      <option value="ikki">Ikki o‘yinchi</option>
+    </select>
+  </label>
+  <label for="birinchi">Birinchi yuradi:
+    <select id="birinchi">
+      <option value="men">Men (X)</option>
+      <option value="bot">Kompyuter (X)</option>
+    </select>
+  </label>
+  <div id="holat" aria-live="polite"></div>
+  <div id="taxta"></div>
+  <button id="qayta">Yangi o‘yin</button>
+
+<script>
+// Yutuq chiziqlari jadvali (C++ dagi CHIZIQ bilan bir xil)
+const CHIZIQ = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+let t, navbat, tugadi;
+const hisob = { X: 0, O: 0, D: 0 };
+const taxtaEl = document.getElementById('taxta');
+const holatEl = document.getElementById('holat');
+
+// golib(): yutuq chizig‘ini qaytaradi yoki null
+function golib(t) {
+  for (const c of CHIZIQ) {
+    const [a, b, d] = c;
+    if (t[a] && t[a] === t[b] && t[a] === t[d]) return c;
+  }
+  return null;
+}
+
+// chiz(): taxtani ekranga chizadi
+function chiz(yutuqChizigi = []) {
+  taxtaEl.innerHTML = '';
+  t.forEach((belgi, i) => {
+    const b = document.createElement('button');
+    b.className = 'katak ' + belgi + (yutuqChizigi.includes(i) ? ' yutuq' : '');
+    b.textContent = belgi;
+    b.disabled = tugadi || belgi !== '';
+    b.setAttribute('aria-label', 'Katak ' + (i + 1) + (belgi ? ': ' + belgi : ''));
+    b.addEventListener('click', () => { if (botNavbati()) return; yurish(i); });
+    taxtaEl.appendChild(b);
+  });
+}
+
+// yurish(): bosilgan katakka belgi qo‘yadi
+function yurish(i) {
+  if (tugadi || t[i]) return;
+  t[i] = navbat;
+  const chiziq = golib(t);
+  if (chiziq) {
+    tugadi = true;
+    hisob[navbat]++;
+    holatEl.textContent = "G‘olib: " + navbat + " o‘yinchi! Tabriklaymiz!";
+    chiz(chiziq);
+  } else if (t.every(k => k)) {
+    tugadi = true;
+    hisob.D++;
+    holatEl.textContent = 'Durang!';
+    chiz();
+  } else {
+    navbat = navbat === 'X' ? 'O' : 'X';
+    holatEl.textContent = 'Navbat: ' + navbat;
+    chiz();
+    if (botNavbati()) setTimeout(botYurish, 450);
+  }
+  document.getElementById('hx').textContent = hisob.X;
+  document.getElementById('ho').textContent = hisob.O;
+  document.getElementById('hd').textContent = hisob.D;
+}
+
+// ---- Kompyuter (bot) O sifatida o‘ynaydi ----
+// Birinchi yuradigan o‘yinchi doim X. Bot birinchi bo‘lsa, bot X, siz O.
+function botBelgisi() {
+  return document.getElementById('birinchi').value === 'bot' ? 'X' : 'O';
+}
+function botNavbati() {
+  return document.getElementById('rejim').value === 'bot' && navbat === botBelgisi() && !tugadi;
+}
+
+// belgi uchun yutuq beradigan katakni topadi
+function yutuqKatagi(belgi) {
+  for (const [a, b, d] of CHIZIQ) {
+    const qator = [a, b, d];
+    const bosh = qator.filter(i => !t[i]);
+    const shu = qator.filter(i => t[i] === belgi);
+    if (bosh.length === 1 && shu.length === 2) return bosh[0];
+  }
+  return -1;
+}
+
+function botYurish() {
+  if (!botNavbati()) return;
+  const men = botBelgisi();
+  const raqib = men === 'X' ? 'O' : 'X';
+  let i = yutuqKatagi(men);            // 1. o‘zi yutadigan joy
+  if (i < 0) i = yutuqKatagi(raqib);   // 2. raqibni to‘sish
+  if (i < 0 && t.every(k => !k)) {     // birinchi yurish: markaz yoki burchak (tasodifiy)
+    const ochilish = [4, 0, 2, 6, 8];
+    i = ochilish[Math.floor(Math.random() * ochilish.length)];
+  }
+  if (i < 0 && !t[4]) i = 4;           // 3. markaz
+  if (i < 0) {                         // 4. burchak, so‘ng qolgan joy
+    const variantlar = [0, 2, 6, 8, 1, 3, 5, 7].filter(k => !t[k]);
+    i = variantlar[Math.floor(Math.random() * Math.min(variantlar.length, 4))];
+  }
+  yurish(i);
+}
+
+function yangi() {
+  t = Array(9).fill('');
+  navbat = 'X';
+  tugadi = false;
+  holatEl.textContent = 'Navbat: X';
+  chiz();
+  if (botNavbati()) setTimeout(botYurish, 450);   // bot birinchi bo‘lsa, o‘zi boshlaydi
+}
+
+document.getElementById('qayta').addEventListener('click', yangi);
+document.getElementById('rejim').addEventListener('change', yangi);
+document.getElementById('birinchi').addEventListener('change', yangi);
+yangi();
+</script>
+</body>
+</html>
